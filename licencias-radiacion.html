@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>RadiControl · HTFC</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0b0f1c; --surface:#141928; --surface2:#1c2438; --border:#222e45;
+    --accent:#00e5ff; --accent2:#ff3d71; --warn:#ffaa00; --ok:#00e676;
+    --text:#e8f0fe; --muted:#6b7a99;
+    --fd:'Syne',sans-serif; --fm:'Space Mono',monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{background:var(--bg);color:var(--text);font-family:var(--fd);min-height:100%;overflow-x:hidden;font-size:16px;}
+  .app{display:flex;flex-direction:column;min-height:100vh;max-width:600px;margin:0 auto;}
+
+  /* TOPBAR */
+  .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 16px 12px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;}
+  .topbar-icon{width:38px;height:38px;border-radius:50%;border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:18px;background:rgba(0,229,255,0.08);flex-shrink:0;animation:pulse 3s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{box-shadow:0 0 8px rgba(0,229,255,0.3);}50%{box-shadow:0 0 22px rgba(0,229,255,0.6);}}
+  .topbar-info{flex:1;min-width:0;}
+  .topbar-info h1{font-size:17px;font-weight:800;letter-spacing:-0.3px;}
+  .topbar-info p{font-size:10px;font-family:var(--fm);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;}
+  .bell-btn{position:relative;cursor:pointer;width:38px;height:38px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--border);background:var(--surface2);font-size:17px;flex-shrink:0;}
+  .bell-badge{position:absolute;top:-3px;right:-3px;background:var(--accent2);color:#fff;border-radius:50%;width:16px;height:16px;font-size:9px;font-weight:700;font-family:var(--fm);display:flex;align-items:center;justify-content:center;border:2px solid var(--bg);}
+
+  /* TAB NAV */
+  .tab-nav{display:flex;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:65px;z-index:99;}
+  .tab-btn{flex:1;padding:11px 4px;background:none;border:none;color:var(--muted);font-family:var(--fm);font-size:9px;letter-spacing:0.5px;text-transform:uppercase;cursor:pointer;border-bottom:2px solid transparent;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:3px;}
+  .tab-btn .ti{font-size:15px;}
+  .tab-btn.active{color:var(--accent);border-bottom-color:var(--accent);}
+
+  /* PAGES */
+  .page{display:none;padding:16px;}
+  .page.active{display:block;}
+
+  /* STATS */
+  .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+  .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;position:relative;overflow:hidden;}
+  .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:12px 12px 0 0;}
+  .s-total::before{background:var(--accent);}.s-ok::before{background:var(--ok);}.s-warn::before{background:var(--warn);}.s-exp::before{background:var(--accent2);}.s-od::before{background:#ff6b35;}
+  .wide{grid-column:span 2;}
+  .stat-label{font-size:9px;font-family:var(--fm);color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;}
+  .stat-value{font-size:30px;font-weight:800;line-height:1;}
+  .s-total .stat-value{color:var(--accent);}.s-ok .stat-value{color:var(--ok);}.s-warn .stat-value{color:var(--warn);}.s-exp .stat-value{color:var(--accent2);}.s-od .stat-value{color:#ff6b35;}
+
+  /* ALERTS */
+  .alert-list{margin-bottom:16px;}
+  .alert-item{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:10px;margin-bottom:8px;font-size:13px;line-height:1.4;}
+  .alert-item.expired{background:rgba(255,61,113,0.1);border:1px solid rgba(255,61,113,0.25);color:#ff8fab;}
+  .alert-item.warning{background:rgba(255,170,0,0.09);border:1px solid rgba(255,170,0,0.25);color:#ffc947;}
+  .alert-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:4px;animation:blink 1.5s ease-in-out infinite;}
+  @keyframes blink{0%,100%{opacity:1;}50%{opacity:0.2;}}
+  .alert-item.expired .alert-dot{background:var(--accent2);}.alert-item.warning .alert-dot{background:var(--warn);}
+  .section-title{font-size:11px;font-family:var(--fm);color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+
+  /* FILTERS */
+  .filter-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+  .filter-scroll::-webkit-scrollbar{display:none;}
+  .filter-btn{padding:7px 14px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:var(--fm);font-size:10px;letter-spacing:1px;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:all 0.2s;}
+  .filter-btn.active,.filter-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(0,229,255,0.07);}
+
+  /* SEARCH */
+  .search-box{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:11px 14px;color:var(--text);font-family:var(--fd);font-size:14px;outline:none;margin-bottom:12px;transition:border-color 0.2s;}
+  .search-box:focus{border-color:var(--accent);}
+  .search-box::placeholder{color:var(--muted);}
+
+  /* OP CARDS */
+  .op-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px;position:relative;overflow:hidden;}
+  .op-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:12px 0 0 12px;}
+  .op-card.vigente::before{background:var(--ok);}.op-card.pronto::before{background:var(--warn);}.op-card.vencida::before{background:var(--accent2);}
+  .op-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px;}
+  .op-name{font-size:14px;font-weight:700;color:var(--text);line-height:1.3;}
+  .op-meta{font-size:11px;font-family:var(--fm);color:var(--muted);margin-top:3px;}
+  .badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:20px;font-size:10px;font-weight:700;font-family:var(--fm);white-space:nowrap;flex-shrink:0;}
+  .badge.vigente{background:rgba(0,230,118,0.1);color:var(--ok);border:1px solid rgba(0,230,118,0.25);}
+  .badge.pronto{background:rgba(255,170,0,0.1);color:var(--warn);border:1px solid rgba(255,170,0,0.25);}
+  .badge.vencida{background:rgba(255,61,113,0.1);color:var(--accent2);border:1px solid rgba(255,61,113,0.25);}
+  .op-row{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .op-lic{font-size:11px;font-family:var(--fm);color:var(--accent);}
+  .op-date{font-size:11px;font-family:var(--fm);color:var(--muted);}
+  .op-bottom{display:flex;align-items:center;justify-content:space-between;margin-top:10px;}
+  .days-pill{font-size:12px;font-family:var(--fm);padding:3px 10px;border-radius:8px;}
+  .days-pill.ok{background:rgba(0,230,118,0.1);color:var(--ok);}
+  .days-pill.warn{background:rgba(255,170,0,0.1);color:var(--warn);}
+  .days-pill.bad{background:rgba(255,61,113,0.1);color:var(--accent2);}
+  .cat-chip{font-size:10px;font-family:var(--fm);padding:3px 8px;border-radius:6px;background:rgba(255,255,255,0.05);color:var(--muted);border:1px solid var(--border);}
+  .cat-chip.odonto{background:rgba(255,107,53,0.1);color:#ff8c5a;border-color:rgba(255,107,53,0.2);}
+  .cat-chip.rpr{background:rgba(0,229,255,0.1);color:var(--accent);border-color:rgba(0,229,255,0.2);}
+  .days-bar{height:3px;background:var(--border);border-radius:3px;margin-top:10px;overflow:hidden;}
+  .days-bar-fill{height:100%;border-radius:3px;}
+  .btn-del{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:5px 12px;cursor:pointer;font-size:11px;font-family:var(--fm);transition:all 0.2s;}
+  .btn-del:active{border-color:var(--accent2);color:var(--accent2);}
+  .empty-state{text-align:center;padding:50px 20px;color:var(--muted);}
+  .renewed-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-family:var(--fm);color:var(--ok);background:rgba(0,230,118,0.08);border:1px solid rgba(0,230,118,0.2);border-radius:6px;padding:2px 8px;margin-top:4px;}
+
+  /* FORM */
+  .form-section{margin-bottom:20px;}
+  .form-section-title{font-size:10px;font-family:var(--fm);color:var(--accent);letter-spacing:2px;text-transform:uppercase;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:10px;font-family:var(--fm);color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:7px;}
+  .field input,.field select{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:13px 14px;color:var(--text);font-family:var(--fd);font-size:15px;outline:none;appearance:none;transition:border-color 0.2s,box-shadow 0.2s;}
+  .field input:focus,.field select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,229,255,0.1);}
+  .field input::placeholder{color:var(--muted);}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .match-preview{display:none;background:rgba(255,170,0,0.07);border:1px solid rgba(255,170,0,0.3);border-radius:10px;padding:12px 14px;margin-bottom:14px;}
+  .match-preview.show{display:block;}
+  .match-label{font-size:10px;font-family:var(--fm);color:var(--warn);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;}
+  .match-name{font-size:14px;font-weight:700;color:var(--text);}
+  .match-sub{font-size:11px;font-family:var(--fm);color:var(--muted);margin-top:3px;}
+  .match-note{font-size:11px;color:var(--warn);margin-top:6px;}
+  .btn-submit{width:100%;background:var(--accent);color:#0b0f1c;border:none;border-radius:12px;padding:15px;font-family:var(--fd);font-size:15px;font-weight:800;cursor:pointer;transition:all 0.2s;margin-top:6px;}
+  .btn-submit:active{transform:scale(0.98);}
+  .info-box{background:rgba(0,229,255,0.05);border:1px solid rgba(0,229,255,0.15);border-radius:10px;padding:12px 14px;font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.6;}
+  .info-box b{color:var(--accent);}.info-box .hl{color:var(--ok);}
+
+  /* ── EXPORTAR PAGE ── */
+  .export-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:14px;}
+  .export-card-title{font-size:13px;font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:8px;}
+  .export-card-desc{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:16px;}
+  .btn-export{width:100%;border:none;border-radius:10px;padding:14px;font-family:var(--fd);font-size:14px;font-weight:700;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:8px;}
+  .btn-export:active{transform:scale(0.97);}
+  .btn-csv{background:var(--ok);color:#0b0f1c;}
+  .btn-json{background:var(--accent);color:#0b0f1c;}
+  .btn-restore{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+  .btn-restore:active{border-color:var(--accent);color:var(--accent);}
+  .divider{height:1px;background:var(--border);margin:6px 0 16px;}
+  .export-info{background:rgba(255,170,0,0.07);border:1px solid rgba(255,170,0,0.2);border-radius:10px;padding:12px 14px;font-size:12px;color:#ffc947;line-height:1.6;margin-bottom:14px;}
+  .export-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px;}
+  .estat{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px;text-align:center;}
+  .estat-v{font-size:22px;font-weight:800;font-family:var(--fm);}
+  .estat-l{font-size:9px;font-family:var(--fm);color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-top:3px;}
+  #restoreFile{display:none;}
+
+  /* TOAST */
+  .toast-wrap{position:fixed;top:16px;left:16px;right:16px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none;}
+  .toast{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:13px 16px;display:flex;align-items:flex-start;gap:10px;box-shadow:0 8px 30px rgba(0,0,0,0.5);animation:t-in 0.35s cubic-bezier(0.34,1.56,0.64,1);pointer-events:all;position:relative;overflow:hidden;}
+  @keyframes t-in{from{opacity:0;transform:translateY(-20px) scale(0.93);}to{opacity:1;transform:translateY(0) scale(1);}}
+  .toast.out{animation:t-out 0.25s ease forwards;}
+  @keyframes t-out{to{opacity:0;transform:translateY(-16px);}}
+  .toast::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+  .toast.expired::before{background:var(--accent2);}.toast.warning::before{background:var(--warn);}.toast.success::before{background:var(--ok);}.toast.info::before{background:var(--accent);}
+  .t-icon{font-size:18px;flex-shrink:0;}
+  .t-title{font-size:13px;font-weight:700;margin-bottom:2px;}
+  .t-body{font-size:12px;color:var(--muted);line-height:1.4;}
+</style>
+</head>
+<body>
+<div class="toast-wrap" id="toastWrap"></div>
+<div class="app">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-icon">☢️</div>
+    <div class="topbar-info">
+      <h1>RadiControl</h1>
+      <p>Hospital Tony Facio Castro · CCSS · Limón</p>
+    </div>
+    <div class="bell-btn" onclick="verAlertas()">🔔
+      <div class="bell-badge" id="bellBadge" style="display:none">0</div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tab-nav">
+    <button class="tab-btn active" onclick="goTab('inicio',this)"><span class="ti">🏠</span>INICIO</button>
+    <button class="tab-btn" onclick="goTab('lista',this)"><span class="ti">📋</span>LISTA</button>
+    <button class="tab-btn" onclick="goTab('agregar',this)"><span class="ti">➕</span>AGREGAR</button>
+    <button class="tab-btn" onclick="goTab('exportar',this)"><span class="ti">💾</span>DATOS</button>
+  </div>
+
+  <!-- ══ INICIO ══ -->
+  <div class="page active" id="page-inicio">
+    <div class="stats-grid">
+      <div class="stat-card s-total"><div class="stat-label">Total Operadores</div><div class="stat-value" id="stTotal">0</div></div>
+      <div class="stat-card s-ok"><div class="stat-label">Vigentes</div><div class="stat-value" id="stOk">0</div></div>
+      <div class="stat-card s-warn"><div class="stat-label">Por Vencer ≤90d</div><div class="stat-value" id="stWarn">0</div></div>
+      <div class="stat-card s-exp"><div class="stat-label">Vencidas</div><div class="stat-value" id="stExp">0</div></div>
+      <div class="stat-card s-od wide"><div class="stat-label">🦷 Odontología Vencidas — Renovar ante MINSA (Art. 20 Decreto 44653-S)</div><div class="stat-value" id="stOd">0</div></div>
+    </div>
+    <div class="section-title">⚠️ Alertas activas</div>
+    <div class="alert-list" id="alertList"></div>
+  </div>
+
+  <!-- ══ LISTA ══ -->
+  <div class="page" id="page-lista">
+    <input class="search-box" type="text" placeholder="🔍 Buscar nombre, cédula, licencia..." oninput="renderLista()" id="searchBox">
+    <div class="filter-scroll">
+      <button class="filter-btn active" onclick="setFiltro('todos',this)">TODOS</button>
+      <button class="filter-btn" onclick="setFiltro('vigente',this)">VIGENTES</button>
+      <button class="filter-btn" onclick="setFiltro('pronto',this)">POR VENCER</button>
+      <button class="filter-btn" onclick="setFiltro('vencida',this)">VENCIDAS</button>
+      <button class="filter-btn" onclick="setFiltro('odonto',this)">ODONTOLOGÍA</button>
+      <button class="filter-btn" onclick="setFiltro('rpr',this)">RPR</button>
+    </div>
+    <div id="listaOps"></div>
+  </div>
+
+  <!-- ══ AGREGAR ══ -->
+  <div class="page" id="page-agregar">
+    <div class="info-box">
+      Si ingresa la <b>cédula</b> de un operador ya registrado, el sistema lo detecta y <span class="hl">reemplaza automáticamente</span> con la nueva licencia. ♻️
+    </div>
+    <div class="match-preview" id="matchPreview">
+      <div class="match-label">⚡ Registro encontrado — será reemplazado</div>
+      <div class="match-name" id="matchNombre">—</div>
+      <div class="match-sub" id="matchSub">—</div>
+      <div class="match-note">Al guardar, la licencia anterior quedará sustituida por la nueva.</div>
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">👤 Datos del operador</div>
+      <div class="field"><label>Nombre completo *</label><input id="fNombre" type="text" placeholder="Apellidos Nombre"></div>
+      <div class="field-row">
+        <div class="field"><label>Cédula</label><input id="fCedula" type="text" placeholder="0-000-00000" oninput="buscarCoincidencia()"></div>
+        <div class="field"><label>N° Licencia nueva</label><input id="fLicencia" type="text" placeholder="LIC-000"></div>
+      </div>
+      <div class="field"><label>Categoría</label>
+        <select id="fTipo">
+          <option value="TOE">TOE – Técnico en Radiología</option>
+          <option value="TOE / RPR">TOE / RPR – Resp. Protección Radiológica</option>
+          <option value="TOE / RPRS">TOE / RPRS – RPR Suplente</option>
+          <option value="Odontología">Odontología – Rayos X Odontológicos</option>
+          <option value="Médico">Médico / Radiólogo</option>
+          <option value="Otro">Otro</option>
+        </select>
+      </div>
+      <div class="field"><label>Servicio / Área</label><input id="fServicio" type="text" placeholder="Ej: Radiología, Odontología"></div>
+      <div class="field"><label>Correo de notificación</label><input id="fEmail" type="email" placeholder="operador@ccss.sa.cr"></div>
+    </div>
+    <div class="form-section">
+      <div class="form-section-title">📅 Vigencia de la licencia</div>
+      <div class="field-row">
+        <div class="field"><label>Fecha de emisión</label><input id="fEmision" type="date"></div>
+        <div class="field"><label>Fecha vencimiento *</label><input id="fVencimiento" type="date"></div>
+      </div>
+      <div class="field"><label>Alertar con anticipación</label>
+        <select id="fAlerta">
+          <option value="30">30 días antes</option>
+          <option value="60">60 días antes</option>
+          <option value="90" selected>90 días antes</option>
+          <option value="120">120 días antes</option>
+          <option value="180">180 días antes</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn-submit" id="btnSubmit" onclick="registrar()">REGISTRAR OPERADOR</button>
+  </div>
+
+  <!-- ══ EXPORTAR / DATOS ══ -->
+  <div class="page" id="page-exportar">
+
+    <div class="export-info">
+      ⚠️ Los datos se guardan en este navegador. Si borra el caché o cambia de teléfono, se pierden. <b>Exporte regularmente</b> para tener un respaldo.
+    </div>
+
+    <!-- Resumen -->
+    <div class="export-stats" id="exportStats"></div>
+    <div class="section-title">📤 Exportar datos</div>
+
+    <!-- CSV -->
+    <div class="export-card">
+      <div class="export-card-title">📊 Exportar a Excel / CSV</div>
+      <div class="export-card-desc">
+        Genera un archivo <b>.csv</b> que puede abrir directamente en Excel, Google Sheets o Numbers. Incluye todos los operadores con nombre, cédula, licencia, tipo, fechas y estado actual.
+      </div>
+      <button class="btn-export btn-csv" onclick="exportCSV()">
+        📊 Descargar archivo CSV
+      </button>
+    </div>
+
+    <!-- JSON respaldo -->
+    <div class="export-card">
+      <div class="export-card-title">💾 Respaldo completo (JSON)</div>
+      <div class="export-card-desc">
+        Guarda <b>todos los datos</b> en un archivo de respaldo. Úselo para restaurar la información en otro dispositivo o si borra el caché accidentalmente.
+      </div>
+      <button class="btn-export btn-json" onclick="exportJSON()">
+        💾 Descargar respaldo JSON
+      </button>
+    </div>
+
+    <div class="divider"></div>
+    <div class="section-title">📥 Restaurar datos</div>
+
+    <!-- Restaurar -->
+    <div class="export-card">
+      <div class="export-card-title">🔄 Restaurar desde respaldo</div>
+      <div class="export-card-desc">
+        Si tiene un archivo de respaldo <b>.json</b> guardado anteriormente, cárguelo aquí para recuperar todos los datos. <b>Reemplazará los datos actuales.</b>
+      </div>
+      <input type="file" id="restoreFile" accept=".json" onchange="restaurar(event)">
+      <button class="btn-export btn-restore" onclick="document.getElementById('restoreFile').click()">
+        📂 Cargar archivo de respaldo
+      </button>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+// ─── DATOS BASE ───────────────────────────────────────────────────────────────
+const BASE = [
+  {nombre:'Espinoza Torres Gabriel',    cedula:'1-148-00467',licencia:'114800467',   tipo:'TOE / RPRS',servicio:'Radiología / RPR Suplente',  emision:'2026-11-14',vencimiento:'2027-11-14',alertaDias:90,email:'',renovado:false},
+  {nombre:'Cascante Castillo Hardy',    cedula:'1-101-30908',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2026-01-15',alertaDias:90,email:'',renovado:false},
+  {nombre:'Porras Cascante Melissa',    cedula:'3-038-70861',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2027-03-03',alertaDias:90,email:'',renovado:false},
+  {nombre:'Simms Morgan Fressia',       cedula:'7-012-80194',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2026-02-28',alertaDias:90,email:'',renovado:false},
+  {nombre:'Fonseca Masís Karina',       cedula:'7-017-60298',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2027-03-28',alertaDias:90,email:'',renovado:false},
+  {nombre:'Flores Alvarado Virginia',   cedula:'7-021-40355',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2026-02-21',alertaDias:90,email:'',renovado:false},
+  {nombre:'López Céspedes Karla',       cedula:'2-071-80750',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2027-10-03',alertaDias:90,email:'',renovado:false},
+  {nombre:'Duarte Barrantes Keylin',    cedula:'5-039-60537',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2027-03-27',alertaDias:90,email:'',renovado:false},
+  {nombre:'Céspedes Ulate Michael',     cedula:'2-070-10102',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2027-03-14',alertaDias:90,email:'',renovado:false},
+  {nombre:'Porras Borbón Nairobi',      cedula:'6-040-10301',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2028-04-10',alertaDias:90,email:'',renovado:false},
+  {nombre:'Brenes Jara Evelyn',         cedula:'1-152-60420',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2027-03-25',alertaDias:90,email:'',renovado:false},
+  {nombre:'Zúñiga Cubero Alexander',    cedula:'3-030-30313',licencia:'RPR-015-2024',tipo:'TOE / RPR', servicio:'Radiología / RPR Titular',   emision:'',          vencimiento:'2026-05-31',alertaDias:90,email:'azunigacu@ccss.sa.cr',renovado:false},
+  {nombre:'Chevez Aguirre Ariel',       cedula:'7-014-80952',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2027-03-21',alertaDias:90,email:'',renovado:false},
+  {nombre:'Salazar Álvarez Andrey',     cedula:'1-147-60005',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2026-12-09',alertaDias:90,email:'',renovado:false},
+  {nombre:'Saborío Mena Tangie',        cedula:'7-029-40243',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2027-12-09',alertaDias:90,email:'',renovado:false},
+  {nombre:'Vega Sánchez Marian',        cedula:'7-020-90031',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2026-10-01',alertaDias:90,email:'',renovado:false},
+  {nombre:'Chavarría Cruz Elena',       cedula:'1-122-90495',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2028-01-28',alertaDias:90,email:'',renovado:false},
+  {nombre:'Luna Vallenas Betsy Natasha',cedula:'7-027-60963',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2026-11-15',alertaDias:90,email:'',renovado:false},
+  {nombre:'Gómez Pérez Arelys',         cedula:'5-038-60003',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2026-10-16',alertaDias:90,email:'',renovado:false},
+  {nombre:'Salas Acuña Cindy',          cedula:'3-042-50371',licencia:'',            tipo:'TOE',       servicio:'Radiología',                 emision:'',          vencimiento:'2027-02-03',alertaDias:90,email:'',renovado:false},
+  {nombre:'Obando Araya Magaly',        cedula:'',licencia:'30490021',  tipo:'Odontología',servicio:'Odontología',emision:'2023-11-07',vencimiento:'2025-11-07',alertaDias:90,email:'',renovado:false},
+  {nombre:'Bolaños Quesada Lidy',       cedula:'',licencia:'T011T0T10', tipo:'Odontología',servicio:'Odontología',emision:'2023-11-07',vencimiento:'2025-11-07',alertaDias:90,email:'',renovado:false},
+  {nombre:'Agüero García Ana',          cedula:'',licencia:'110170105', tipo:'Odontología',servicio:'Odontología',emision:'2023-11-07',vencimiento:'2025-11-07',alertaDias:90,email:'',renovado:false},
+  {nombre:'Alterno Harris Charlene',    cedula:'',licencia:'125T0133',  tipo:'Odontología',servicio:'Odontología',emision:'2023-11-07',vencimiento:'2025-11-07',alertaDias:90,email:'',renovado:false},
+  {nombre:'Vaglio Céspedes Denisse',    cedula:'',licencia:'1126T0826', tipo:'Odontología',servicio:'Odontología',emision:'2023-11-07',vencimiento:'2025-11-07',alertaDias:90,email:'',renovado:false},
+  {nombre:'Ramírez Acuña Daniel',       cedula:'',licencia:'112240012', tipo:'Odontología',servicio:'Odontología',emision:'2023-11-07',vencimiento:'2025-11-07',alertaDias:90,email:'',renovado:false},
+  {nombre:'Ash Morgan Antony',          cedula:'',licencia:'T02040097', tipo:'Odontología',servicio:'Odontología',emision:'2023-11-07',vencimiento:'2025-11-07',alertaDias:90,email:'',renovado:false},
+  {nombre:'Coleman Wilson Margareth',   cedula:'',licencia:'T02120372', tipo:'Odontología',servicio:'Odontología',emision:'2023-11-10',vencimiento:'2025-11-10',alertaDias:90,email:'',renovado:false},
+  {nombre:'Perry Smith Selcia',         cedula:'',licencia:'T00810910', tipo:'Odontología',servicio:'Odontología',emision:'2023-11-07',vencimiento:'2025-11-07',alertaDias:90,email:'',renovado:false},
+  {nombre:'Villegas García Marcos',     cedula:'',licencia:'T01820353', tipo:'Odontología',servicio:'Odontología',emision:'2023-11-07',vencimiento:'2025-11-07',alertaDias:90,email:'',renovado:false},
+  {nombre:'Beckford Taylor Roberto',    cedula:'',licencia:'T04101222', tipo:'Odontología',servicio:'Odontología',emision:'2023-11-07',vencimiento:'2025-11-07',alertaDias:90,email:'',renovado:false},
+];
+
+function uid(){return Date.now().toString(36)+Math.random().toString(36).substr(2,5);}
+let ops = JSON.parse(localStorage.getItem('rc_htfc_v6')||'null');
+if(!ops){ ops=BASE.map(o=>({...o,_id:uid()})); save(); }
+let filtro='todos', matchId=null;
+
+function save(){ localStorage.setItem('rc_htfc_v6',JSON.stringify(ops)); }
+function dias(v){ const h=new Date(); h.setHours(0,0,0,0); return Math.ceil((new Date(v+'T00:00:00')-h)/86400000); }
+function estado(d,al){ if(d<0)return'vencida'; if(d<=(al||90))return'pronto'; return'vigente'; }
+function fFecha(iso){ if(!iso)return'—'; const[y,m,d]=iso.split('-'); return`${d}/${m}/${y}`; }
+function hoy(){ return new Date().toISOString().split('T')[0]; }
+
+// ─── TABS ─────────────────────────────────────────────────────────────────────
+function goTab(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  btn.classList.add('active');
+  if(id==='lista') renderLista();
+  if(id==='inicio') renderInicio();
+  if(id==='agregar') limpiarForm();
+  if(id==='exportar') renderExportStats();
+  window.scrollTo(0,0);
+}
+
+// ─── TOAST ───────────────────────────────────────────────────────────────────
+function toast(type,title,body){
+  const w=document.getElementById('toastWrap'),t=document.createElement('div');
+  t.className=`toast ${type}`;
+  const ic={expired:'🚨',warning:'⚠️',success:'✅',info:'🔄'}[type]||'ℹ️';
+  t.innerHTML=`<div class="t-icon">${ic}</div><div><div class="t-title">${title}</div><div class="t-body">${body}</div></div>`;
+  w.appendChild(t);
+  setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),260);},5500);
+}
+
+// ─── INICIO ──────────────────────────────────────────────────────────────────
+function renderInicio(){
+  let total=ops.length,ok=0,warn=0,exp=0,od=0;
+  ops.forEach(o=>{
+    const d=dias(o.vencimiento),e=estado(d,o.alertaDias);
+    if(e==='vigente')ok++; else if(e==='pronto')warn++; else exp++;
+    if(o.tipo==='Odontología'&&e==='vencida')od++;
+  });
+  document.getElementById('stTotal').textContent=total;
+  document.getElementById('stOk').textContent=ok;
+  document.getElementById('stWarn').textContent=warn;
+  document.getElementById('stExp').textContent=exp;
+  document.getElementById('stOd').textContent=od;
+  const ta=warn+exp;
+  const badge=document.getElementById('bellBadge');
+  badge.style.display=ta>0?'flex':'none';
+  badge.textContent=ta;
+  const list=document.getElementById('alertList');
+  const probs=ops.map(o=>({o,d:dias(o.vencimiento)})).filter(({o,d})=>estado(d,o.alertaDias)!=='vigente').sort((a,b)=>a.d-b.d);
+  if(!probs.length){list.innerHTML='<div class="empty-state"><div style="font-size:36px;opacity:0.3;margin-bottom:10px">✅</div><p>Sin alertas activas</p></div>';return;}
+  list.innerHTML=probs.slice(0,10).map(({o,d})=>{
+    const e=estado(d,o.alertaDias),cls=e==='vencida'?'expired':'warning';
+    const msg=e==='vencida'?`<b>${o.nombre}</b> — ${o.licencia||o.cedula||'—'} VENCIDA hace ${Math.abs(d)} días`:`<b>${o.nombre}</b> — Vence en <b>${d} días</b> · ${fFecha(o.vencimiento)}`;
+    return`<div class="alert-item ${cls}"><div class="alert-dot"></div><span>${msg}</span></div>`;
+  }).join('')+(probs.length>10?`<div class="alert-item expired"><div class="alert-dot"></div><span>...y ${probs.length-10} alertas más</span></div>`:'');
+}
+
+function verAlertas(){
+  const probs=ops.filter(o=>estado(dias(o.vencimiento),o.alertaDias)!=='vigente');
+  if(!probs.length){toast('success','Sin alertas','Todas las licencias están vigentes.');return;}
+  probs.slice(0,4).forEach(o=>{
+    const d=dias(o.vencimiento),tp=d<0?'expired':'warning';
+    toast(tp,o.nombre,`${o.licencia||o.cedula||'—'} · ${d<0?`Vencida hace ${Math.abs(d)}d`:`Vence en ${d}d (${fFecha(o.vencimiento)})`}`);
+  });
+}
+
+// ─── LISTA ────────────────────────────────────────────────────────────────────
+function setFiltro(f,btn){
+  filtro=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderLista();
+}
+function renderLista(){
+  const q=(document.getElementById('searchBox').value||'').toLowerCase();
+  const cont=document.getElementById('listaOps');
+  let data=ops.filter(o=>{
+    const d=dias(o.vencimiento),e=estado(d,o.alertaDias);
+    let mf=true;
+    if(filtro==='vigente')mf=e==='vigente';
+    else if(filtro==='pronto')mf=e==='pronto';
+    else if(filtro==='vencida')mf=e==='vencida';
+    else if(filtro==='odonto')mf=o.tipo==='Odontología';
+    else if(filtro==='rpr')mf=o.tipo.includes('RPR');
+    const ms=!q||o.nombre.toLowerCase().includes(q)||(o.licencia||'').toLowerCase().includes(q)||(o.cedula||'').includes(q)||(o.servicio||'').toLowerCase().includes(q);
+    return mf&&ms;
+  });
+  data.sort((a,b)=>dias(a.vencimiento)-dias(b.vencimiento));
+  if(!data.length){cont.innerHTML='<div class="empty-state"><div style="font-size:36px;opacity:0.3;margin-bottom:10px">🔍</div><p>Sin resultados</p></div>';return;}
+  cont.innerHTML=data.map(o=>{
+    const d=dias(o.vencimiento),e=estado(d,o.alertaDias);
+    const dc=e==='vigente'?'ok':e==='pronto'?'warn':'bad';
+    const dt=d<0?`Vencida hace ${Math.abs(d)} días`:`Vence en ${d} días`;
+    const bc2=e==='vigente'?'var(--ok)':e==='pronto'?'var(--warn)':'var(--accent2)';
+    const pct=d<0?100:Math.min(100,Math.max(4,(1-d/730)*100));
+    const bl=e==='vigente'?'● VIGENTE':e==='pronto'?'▲ POR VENCER':'✕ VENCIDA';
+    const isOd=o.tipo==='Odontología',isRPR=o.tipo.includes('RPR');
+    const catCls=isOd?'cat-chip odonto':isRPR?'cat-chip rpr':'cat-chip';
+    const catLbl=isOd?'ODONTO':o.tipo.includes('RPRS')?'RPRS':isRPR?'RPR':'TOE';
+    const ren=o.renovado?'<div class="renewed-tag">♻️ Renovado</div>':'';
+    return`<div class="op-card ${e}">
+      <div class="op-top"><div><div class="op-name">${o.nombre}</div><div class="op-meta">${o.cedula||'—'} · ${o.servicio||'—'}</div>${ren}</div><span class="badge ${e}">${bl}</span></div>
+      <div class="op-row"><span class="op-lic">${o.licencia||'—'}</span><span class="op-date">${fFecha(o.vencimiento)}</span></div>
+      <div class="days-bar"><div class="days-bar-fill" style="width:${pct}%;background:${bc2}"></div></div>
+      <div class="op-bottom"><div style="display:flex;gap:6px;align-items:center"><span class="days-pill ${dc}">${dt}</span><span class="${catCls}">${catLbl}</span></div><button class="btn-del" onclick="eliminar('${o._id}')">Eliminar</button></div>
+    </div>`;
+  }).join('');
+}
+
+// ─── COINCIDENCIA ─────────────────────────────────────────────────────────────
+function buscarCoincidencia(){
+  const cedula=document.getElementById('fCedula').value.trim();
+  const preview=document.getElementById('matchPreview');
+  matchId=null;
+  if(cedula.length<5){preview.classList.remove('show');document.getElementById('btnSubmit').textContent='REGISTRAR OPERADOR';return;}
+  const found=ops.find(o=>o.cedula&&o.cedula.replace(/-/g,'').includes(cedula.replace(/-/g,'')));
+  if(found){
+    matchId=found._id;
+    const d=dias(found.vencimiento),e=estado(d,found.alertaDias);
+    const es=e==='vencida'?`VENCIDA hace ${Math.abs(d)} días`:e==='pronto'?`Por vencer en ${d} días`:'Vigente';
+    document.getElementById('matchNombre').textContent=found.nombre;
+    document.getElementById('matchSub').textContent=`Lic: ${found.licencia||'—'} · Vence: ${fFecha(found.vencimiento)} · ${es}`;
+    if(!document.getElementById('fNombre').value) document.getElementById('fNombre').value=found.nombre;
+    document.getElementById('fTipo').value=found.tipo;
+    if(!document.getElementById('fServicio').value) document.getElementById('fServicio').value=found.servicio||'';
+    if(!document.getElementById('fEmail').value) document.getElementById('fEmail').value=found.email||'';
+    preview.classList.add('show');
+    document.getElementById('btnSubmit').textContent='♻️ ACTUALIZAR LICENCIA';
+  } else {
+    preview.classList.remove('show');
+    document.getElementById('btnSubmit').textContent='REGISTRAR OPERADOR';
+  }
+}
+
+// ─── REGISTRAR ───────────────────────────────────────────────────────────────
+function registrar(){
+  const nombre=document.getElementById('fNombre').value.trim();
+  const cedula=document.getElementById('fCedula').value.trim();
+  const licencia=document.getElementById('fLicencia').value.trim();
+  const tipo=document.getElementById('fTipo').value;
+  const servicio=document.getElementById('fServicio').value.trim();
+  const emision=document.getElementById('fEmision').value;
+  const vencimiento=document.getElementById('fVencimiento').value;
+  const alertaDias=parseInt(document.getElementById('fAlerta').value);
+  const email=document.getElementById('fEmail').value.trim();
+  if(!nombre||!vencimiento){toast('warning','Campos requeridos','Complete Nombre y Fecha de Vencimiento.');return;}
+  if(matchId){
+    const idx=ops.findIndex(o=>o._id===matchId);
+    if(idx>-1){
+      const ant=ops[idx].licencia||'—';
+      ops[idx]={...ops[idx],nombre,cedula,licencia,tipo,servicio,emision,vencimiento,alertaDias,email,renovado:true};
+      save();renderInicio();limpiarForm();
+      toast('info','Licencia actualizada ♻️',`${nombre} — Ant: ${ant} → Nueva: ${licencia||'—'}`);
+      irALista();return;
+    }
+  }
+  ops.push({_id:uid(),nombre,cedula,licencia,tipo,servicio,emision,vencimiento,alertaDias,email,renovado:false});
+  save();renderInicio();limpiarForm();
+  const d=dias(vencimiento),e=estado(d,alertaDias);
+  if(e==='vencida') toast('expired','Registrado — VENCIDA',`${nombre}: venció hace ${Math.abs(d)} días.`);
+  else if(e==='pronto') toast('warning','Registrado — POR VENCER',`${nombre}: faltan ${d} días.`);
+  else toast('success','Operador registrado',`${nombre} — vigente por ${d} días.`);
+  irALista();
+}
+function irALista(){
+  setTimeout(()=>{
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.getElementById('page-lista').classList.add('active');
+    document.querySelectorAll('.tab-btn')[1].classList.add('active');
+    filtro='todos';
+    document.querySelectorAll('.filter-btn').forEach((b,i)=>b.classList.toggle('active',i===0));
+    renderLista();window.scrollTo(0,0);
+  },350);
+}
+function limpiarForm(){
+  ['fNombre','fCedula','fLicencia','fServicio','fEmision','fVencimiento','fEmail'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('matchPreview').classList.remove('show');
+  document.getElementById('btnSubmit').textContent='REGISTRAR OPERADOR';
+  matchId=null;
+}
+function eliminar(id){
+  const o=ops.find(x=>x._id===id);
+  if(!o||!confirm(`¿Eliminar a ${o.nombre}?`))return;
+  ops=ops.filter(x=>x._id!==id);save();renderInicio();renderLista();
+  toast('success','Eliminado',`${o.nombre} removido.`);
+}
+
+// ─── EXPORTAR ────────────────────────────────────────────────────────────────
+function renderExportStats(){
+  let ok=0,warn=0,exp=0;
+  ops.forEach(o=>{const d=dias(o.vencimiento),e=estado(d,o.alertaDias);if(e==='vigente')ok++;else if(e==='pronto')warn++;else exp++;});
+  document.getElementById('exportStats').innerHTML=`
+    <div class="estat"><div class="estat-v" style="color:var(--ok)">${ok}</div><div class="estat-l">Vigentes</div></div>
+    <div class="estat"><div class="estat-v" style="color:var(--warn)">${warn}</div><div class="estat-l">Por Vencer</div></div>
+    <div class="estat"><div class="estat-v" style="color:var(--accent2)">${exp}</div><div class="estat-l">Vencidas</div></div>`;
+}
+
+function exportCSV(){
+  const cabecera=['Nombre','Cédula','N° Licencia','Categoría','Servicio','Fecha Emisión','Fecha Vencimiento','Días Restantes','Estado','Renovado','Email'];
+  const filas=ops.map(o=>{
+    const d=dias(o.vencimiento),e=estado(d,o.alertaDias);
+    const eStr=e==='vigente'?'VIGENTE':e==='pronto'?'POR VENCER':'VENCIDA';
+    const dStr=d<0?`-${Math.abs(d)}`:`${d}`;
+    return[
+      `"${o.nombre}"`,
+      `"${o.cedula||''}"`,
+      `"${o.licencia||''}"`,
+      `"${o.tipo}"`,
+      `"${o.servicio||''}"`,
+      `"${fFecha(o.emision)}"`,
+      `"${fFecha(o.vencimiento)}"`,
+      dStr,
+      eStr,
+      o.renovado?'SÍ':'NO',
+      `"${o.email||''}"`
+    ].join(',');
+  });
+  const bom='\uFEFF'; // BOM para que Excel abra con tildes correctamente
+  const csv=bom+[cabecera.join(','),...filas].join('\n');
+  const fecha=hoy();
+  descargar(csv,`RadiControl_HTFC_${fecha}.csv`,'text/csv;charset=utf-8');
+  toast('success','CSV exportado',`${ops.length} operadores exportados. Ábralo en Excel o Google Sheets.`);
+}
+
+function exportJSON(){
+  const respaldo={
+    version:'rc_htfc_v6',
+    exportado: new Date().toLocaleString('es-CR'),
+    hospital:'Hospital Dr. Tony Facio Castro - CCSS',
+    total:ops.length,
+    operadores:ops
+  };
+  const json=JSON.stringify(respaldo,null,2);
+  const fecha=hoy();
+  descargar(json,`RadiControl_Respaldo_${fecha}.json`,'application/json');
+  toast('success','Respaldo guardado',`${ops.length} operadores exportados. Guarde este archivo en un lugar seguro.`);
+}
+
+function restaurar(event){
+  const file=event.target.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const data=JSON.parse(e.target.result);
+      // Acepta tanto array directo como el formato de respaldo con {operadores:[...]}
+      const lista=Array.isArray(data)?data:(data.operadores||null);
+      if(!lista||!lista.length){toast('warning','Archivo inválido','No se encontraron operadores en el archivo.');return;}
+      if(!confirm(`¿Restaurar ${lista.length} operadores? Esto reemplazará los datos actuales.`))return;
+      ops=lista.map(o=>({...o,_id:o._id||uid()}));
+      save();renderInicio();
+      toast('success',`Restaurado correctamente`,`${ops.length} operadores cargados desde el respaldo.`);
+      // Ir a inicio
+      document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      document.getElementById('page-inicio').classList.add('active');
+      document.querySelectorAll('.tab-btn')[0].classList.add('active');
+      renderExportStats();
+    }catch(err){
+      toast('expired','Error al leer archivo','El archivo no tiene el formato correcto.');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value=''; // Reset para poder cargar el mismo archivo otra vez
+}
+
+function descargar(contenido,nombre,tipo){
+  const blob=new Blob([contenido],{type:tipo});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=nombre;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+renderInicio();
+
+setTimeout(()=>{
+  if(!('Notification'in window))return;
+  const key='rc_notif_'+new Date().toDateString();
+  if(localStorage.getItem(key))return;
+  const probs=ops.filter(o=>estado(dias(o.vencimiento),o.alertaDias)!=='vigente');
+  if(!probs.length)return;
+  if(Notification.permission==='granted'){
+    const od=probs.filter(o=>o.tipo==='Odontología').length;
+    if(od>0) new Notification('☢️ RadiControl HTFC',{body:`🦷 ${od} licencias de Odontología VENCIDAS`});
+    probs.filter(o=>o.tipo!=='Odontología').slice(0,2).forEach(o=>{
+      const d=dias(o.vencimiento);
+      new Notification(`☢️ ${o.nombre}`,{body:`${o.licencia||o.cedula} · ${d<0?`Vencida hace ${Math.abs(d)}d`:`Vence en ${d}d`}`});
+    });
+    localStorage.setItem(key,'1');
+  } else if(Notification.permission!=='denied'){
+    Notification.requestPermission();
+  }
+},2000);
+
+setTimeout(()=>{
+  const exp=ops.filter(o=>dias(o.vencimiento)<0).length;
+  const w=ops.filter(o=>{const d=dias(o.vencimiento);return d>=0&&d<=(o.alertaDias||90);}).length;
+  const od=ops.filter(o=>o.tipo==='Odontología'&&dias(o.vencimiento)<0).length;
+  if(od>0) toast('expired',`🦷 Odonto: ${od} licencias VENCIDAS`,'Renovación urgente ante MINSA · Art. 20');
+  if(w>0)  toast('warning',`${w} licencias por vencer próximamente`,'Revise la sección Inicio.');
+},1400);
+</script>
+</body>
+</html>
